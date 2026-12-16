@@ -285,7 +285,7 @@
           モデル
           <span class="info-icon">ⓘ<span class="tooltip">「モデル一覧を取得」でアカウントが利用可能な全モデルIDを取得し、下の候補一覧を更新します。候補になくても直接入力可能です。</span></span>
         </label>
-        <input type="text" id="modelInput" list="modelList" value="openai/gpt-oss-120b">
+        <input type="text" id="modelInput" list="modelList" value="openai/gpt-oss-120b" oninput="updateReasoningUI()">
         <datalist id="modelList">
           <option value="openai/gpt-oss-120b">
           <option value="openai/gpt-oss-20b">
@@ -364,7 +364,7 @@
     <div class="reasoning-box">
       <div style="font-size:14px;font-weight:600;margin-bottom:10px;">
         推論（reasoning / thinking）
-        <span class="info-icon">ⓘ<span class="tooltip" style="width:320px;">推論の設定は2つの概念に分かれます。<br>①推論するかどうか（ON / OFF）。「指定しない」ならリクエストに何も含めずモデル既定の動作に委ねます。<br>②ONの場合の思考量（effort: low / medium / high）。「指定しない」ならモデル既定。<br>プロバイダによってこれらを表すリクエストのフィールドが異なるため、「送信形式」で変換方法を選びます（プロバイダプリセットを選ぶと自動で切り替わります）。実際に送られる内容はプレビューで確認できます。</span></span>
+        <span class="info-icon">ⓘ<span class="tooltip" style="width:320px;">推論の設定は2つの概念に分かれます。<br>①推論するかどうか（ON / OFF）。「指定しない」ならリクエストに何も含めずモデル既定の動作に委ねます。<br>②ONの場合の思考量（effort: low / medium / high / xhigh）。「指定しない」ならモデル既定。Qwen3.8 / Qwen4系は xhigh / medium / low（highなし・既定xhigh）です。<br>プロバイダによってこれらを表すリクエストのフィールドが異なるため、「送信形式」で変換方法を選びます（プロバイダプリセットを選ぶと自動で切り替わります）。実際に送られる内容はプレビューで確認できます。</span></span>
       </div>
       <div class="form-row3" style="grid-template-columns: auto auto 1fr; align-items:end;">
         <div class="form-group">
@@ -382,6 +382,7 @@
             <label><input type="radio" name="reasoningEffort" value="low" onchange="updateReasoningUI()"><span>low</span></label>
             <label><input type="radio" name="reasoningEffort" value="medium" onchange="updateReasoningUI()"><span>medium</span></label>
             <label><input type="radio" name="reasoningEffort" value="high" onchange="updateReasoningUI()"><span>high</span></label>
+            <label><input type="radio" name="reasoningEffort" value="xhigh" onchange="updateReasoningUI()"><span>xhigh</span></label>
           </div>
         </div>
         <div class="form-group">
@@ -709,7 +710,7 @@ function updateReasoningUI() {
   const effortUsable = r.mode === 'on' && fmt.supportsEffort;
   document.querySelectorAll('input[name="reasoningEffort"]').forEach(el => { el.disabled = !effortUsable; });
   $('reasoningFormat').disabled = r.mode === 'default';
-  const { extra, warnings } = PB.buildReasoningExtra(r);
+  const { extra, warnings } = PB.buildReasoningExtra(r, $('modelInput').value.trim());
   $('reasoningPreview').textContent = Object.keys(extra).length ? JSON.stringify(extra) : '（何も送信しない）';
   $('reasoningNote').textContent = r.mode === 'default' ? '推論に関するフィールドは送信せず、モデル/プロバイダ既定の動作に委ねます。' : fmt.note;
   $('reasoningWarn').textContent = warnings.join(' / ');

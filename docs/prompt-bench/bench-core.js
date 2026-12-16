@@ -68,7 +68,7 @@
     openrouter: {
       label: 'OpenRouter（推奨）',
       baseUrl: 'https://openrouter.ai/api/v1',
-      models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3-235b-a22b', 'qwen/qwen3-32b'],
+      models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-flash', 'qwen/qwen3-235b-a22b', 'qwen/qwen3-32b'],
       defaultModel: 'openai/gpt-oss-120b',
       reasoningFormat: 'openrouter',
       apiKeyEnv: 'OPENROUTER_API_KEY',
@@ -86,11 +86,11 @@
     dashscope: {
       label: 'Alibaba Cloud Model Studio（Qwen公式）',
       baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-      models: ['qwen-plus', 'qwen-flash', 'qwen3-max', 'qwen3-235b-a22b', 'qwen3-32b'],
-      defaultModel: 'qwen-plus',
+      models: ['qwen3.8-flash', 'qwen4-max', 'qwen-plus', 'qwen-flash'],
+      defaultModel: 'qwen3.8-flash',
       reasoningFormat: 'enable_thinking',
       apiKeyEnv: 'DASHSCOPE_API_KEY',
-      note: 'Qwen公式のOpenAI互換エンドポイント（国際版）。推論のON/OFFは enable_thinking で指定します。モデルによっては推論ON時にストリーミングが必須のことがあります（エラーになる場合は「ストリーミングで受信する」を有効にしてください）。ブラウザからはCORSで失敗する可能性があり、その場合はCLI（cli.js）から実行してください。モデルIDは「モデル一覧を取得」で最新を確認してください。',
+      note: 'Qwen公式のOpenAI互換エンドポイント（国際版）。推論のON/OFFは enable_thinking、思考量は reasoning_effort（Qwen3.8 / Qwen4系は xhigh / medium / low）で指定します。モデルによっては推論ON時にストリーミングが必須のことがあります（エラーになる場合は「ストリーミングで受信する」を有効にしてください）。ブラウザからはCORSで失敗する可能性があり、その場合はCLI（cli.js）から実行してください。モデルIDは「モデル一覧を取得」で最新を確認してください。',
     },
     custom: {
       label: 'カスタム（手動入力）',
@@ -99,14 +99,14 @@
       defaultModel: '',
       reasoningFormat: 'reasoning_effort',
       apiKeyEnv: null,
-      note: 'Base URL・モデルIDを直接入力してください。APIキーは接続先プロバイダで発行したものを使用します。vLLM/SGLang等でセルフホストしたQwen3なら、推論の送信形式は「chat_template_kwargs」を選んでください。',
+      note: 'Base URL・モデルIDを直接入力してください。APIキーは接続先プロバイダで発行したものを使用します。vLLM/SGLang/llama.cpp等でセルフホストしたQwen（Qwen3.8-27B、Qwen4-35B-A3B等）なら、推論の送信形式は「chat_template_kwargs」を選んでください。',
     },
   };
 
   // ─── Reasoning (thinking) settings ─────────────────────────────────────────
   // Two independent concepts:
   //   mode   : 'default' (send nothing) | 'on' | 'off'
-  //   effort : '' (unspecified) | 'low' | 'medium' | 'high'  — only meaningful when mode=on
+  //   effort : '' (unspecified) | 'low' | 'medium' | 'high' | 'xhigh'  — only meaningful when mode=on
   // and a `format` that maps them to the provider-specific request fields.
 
   const REASONING_FORMATS = {
@@ -121,20 +121,23 @@
       note: 'ON+effortは reasoning_effort=<effort>、OFFは reasoning_effort="none" を送ります（Groqのqwen3-32b・OpenAIの一部モデル等が対応）。ONでeffort未指定の場合は何も送らずモデル既定の推論動作に委ねます。Groqのqwen3-32bは "none" / "default" のみ対応のため、low/medium/highはエラーになります。',
     },
     enable_thinking: {
-      label: 'enable_thinking（Qwen公式API / Alibaba Cloud DashScope）',
-      supportsEffort: false,
-      note: 'enable_thinking=true/false を送ります。Qwenにはeffort（low/medium/high）の概念がないため、effortは送信されません。',
+      label: 'enable_thinking + reasoning_effort（Qwen公式API / Alibaba Cloud Model Studio）',
+      supportsEffort: true,
+      note: 'enable_thinking=true/false を送り、ON+effortのときは reasoning_effort=<effort> も送ります（Qwen Cloudではどちらもトップレベル）。Qwen3.8 / Qwen4系のeffortは xhigh / medium / low（既定xhigh）。Qwen3以前のモデルはeffortに対応しません。'
     },
     chat_template_kwargs: {
-      label: 'chat_template_kwargs.enable_thinking（vLLM / SGLang等でセルフホストしたQwen3）',
-      supportsEffort: false,
-      note: 'chat_template_kwargs={"enable_thinking": true/false} を送ります。Qwen3のチャットテンプレートにはeffortの概念がないため、effortは送信されません。',
+      label: 'chat_template_kwargs（vLLM / SGLang / llama.cpp等でセルフホストしたQwen）',
+      supportsEffort: true,
+      note: 'chat_template_kwargs={"enable_thinking": true/false} を送り、ON+effortのときは同じ中に "reasoning_effort" も入れます。Qwen3.8 / Qwen4のテンプレートは xhigh / medium / low のみ受け付け、それ以外（highなど）はサーバーエラーになることがあります。Qwen3以前のテンプレートはeffortを無視します。',
     },
   };
-  const REASONING_EFFORTS = ['low', 'medium', 'high'];
+  const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh'];
+  // Qwen3.8 / Qwen4 family: effort levels are xhigh / medium / low (default
+  // xhigh) — there is no "high", which some chat templates reject outright.
+  const QWEN_XHIGH_FAMILY_RE = /qwen[-_]?(3\.8|4)(?![0-9])/i;
 
   // Returns { extra, warnings } — `extra` is merged into the request body.
-  function buildReasoningExtra(reasoning) {
+  function buildReasoningExtra(reasoning, model) {
     const r = reasoning || {};
     const mode = r.mode || 'default';
     const effort = mode === 'on' && REASONING_EFFORTS.includes(r.effort) ? r.effort : null;
@@ -145,6 +148,12 @@
     if (effort && !REASONING_FORMATS[fmt].supportsEffort) {
       warnings.push(`送信形式「${fmt}」にはeffortの概念がないため、effort=${effort} は送信されません`);
     }
+    if (model && QWEN_XHIGH_FAMILY_RE.test(model)) {
+      if (effort === 'high') warnings.push('Qwen3.8 / Qwen4系のeffortは xhigh / medium / low です（highはありません）。high はエラーになるか、プロバイダ側で読み替えられる可能性があります');
+      if (on && !effort) warnings.push('Qwen3.8 / Qwen4系はeffort未指定だと既定の xhigh になり、思考トークンが非常に多くなりがちです。max_tokens にも注意してください');
+    } else if (effort === 'xhigh') {
+      warnings.push('xhigh に対応するのは一部のモデル（Qwen3.8 / Qwen4系、OpenAIの一部など）です。非対応モデルではエラーになる場合があります');
+    }
     switch (fmt) {
       case 'openrouter':
         return { extra: { reasoning: on ? (effort ? { enabled: true, effort } : { enabled: true }) : { enabled: false } }, warnings };
@@ -153,9 +162,9 @@
         if (!effort) warnings.push('この送信形式ではON（effort未指定）を表すフィールドがないため何も送信しません。モデル既定の推論動作に委ねます');
         return { extra: effort ? { reasoning_effort: effort } : {}, warnings };
       case 'enable_thinking':
-        return { extra: { enable_thinking: on }, warnings };
+        return { extra: { enable_thinking: on, ...(effort ? { reasoning_effort: effort } : {}) }, warnings };
       case 'chat_template_kwargs':
-        return { extra: { chat_template_kwargs: { enable_thinking: on } }, warnings };
+        return { extra: { chat_template_kwargs: { enable_thinking: on, ...(effort ? { reasoning_effort: effort } : {}) } }, warnings };
     }
     return { extra: {}, warnings };
   }
@@ -242,7 +251,7 @@
     }
     if (!PROVIDER_PRESETS[p.provider]) p.provider = 'custom';
     if (!['default', 'on', 'off'].includes(p.reasoning.mode)) throw new Error(`reasoning.mode は default / on / off のいずれかです: ${p.reasoning.mode}`);
-    if (p.reasoning.effort && !REASONING_EFFORTS.includes(p.reasoning.effort)) throw new Error(`reasoning.effort は low / medium / high のいずれかです: ${p.reasoning.effort}`);
+    if (p.reasoning.effort && !REASONING_EFFORTS.includes(p.reasoning.effort)) throw new Error(`reasoning.effort は ${REASONING_EFFORTS.join(' / ')} のいずれかです: ${p.reasoning.effort}`);
     if (!p.reasoning.effort) p.reasoning.effort = '';
     if (!REASONING_FORMATS[p.reasoning.format]) throw new Error(`reasoning.format は ${Object.keys(REASONING_FORMATS).join(' / ')} のいずれかです: ${p.reasoning.format}`);
     p.temperature = Number(p.temperature);
@@ -306,7 +315,7 @@
         return { error: `structuredOutput.mode は json_object / json_schema のいずれかです: ${so.mode}` };
       }
     }
-    const { extra: reasoningExtra, warnings: reasoningWarnings } = buildReasoningExtra(plan.reasoning);
+    const { extra: reasoningExtra, warnings: reasoningWarnings } = buildReasoningExtra(plan.reasoning, plan.model);
     Object.assign(executionExtra, reasoningExtra);
 
     const messages = [];
@@ -903,7 +912,7 @@
     const s = summarize(session);
     const topP = plan.topP.enabled ? plan.topP.value : '(未指定・既定値)';
     const maxTokens = plan.maxTokens.enabled ? plan.maxTokens.value : '(未指定・既定値)';
-    const reasoningSent = buildReasoningExtra(plan.reasoning).extra;
+    const reasoningSent = buildReasoningExtra(plan.reasoning, plan.model).extra;
 
     const lines = [];
     lines.push('# Prompt Bench 実行結果', '');

@@ -41,7 +41,7 @@
 | 概念 | 選択肢 |
 |---|---|
 | 推論するか | 指定しない(何も送らずモデル既定) / ON / OFF |
-| ONのときの思考量(effort) | 指定しない / low / medium / high |
+| ONのときの思考量(effort) | 指定しない / low / medium / high / xhigh |
 
 プロバイダによってこれを表すリクエストのフィールドが異なるため、「送信形式」で変換方法を選びます(プリセット選択で自動切替。実際の送信内容は画面にプレビュー表示されます)。
 
@@ -49,8 +49,11 @@
 |---|---|---|---|
 | OpenRouter形式(OpenRouter) | `reasoning: {enabled: true, effort}` | `reasoning: {enabled: false}` | 送信 |
 | `reasoning_effort`(OpenAI / Groq / Together / vLLMのgpt-oss) | `reasoning_effort: <effort>`(effort未指定なら何も送らない) | `reasoning_effort: "none"` | 送信 |
-| `enable_thinking`(Qwen公式API / DashScope) | `enable_thinking: true` | `enable_thinking: false` | 概念がないため送信しない |
-| `chat_template_kwargs`(vLLM / SGLang等でセルフホストしたQwen3) | `chat_template_kwargs: {enable_thinking: true}` | 同 `false` | 概念がないため送信しない |
+| `enable_thinking`(Qwen公式API / Alibaba Cloud Model Studio) | `enable_thinking: true` (+ `reasoning_effort: <effort>`) | `enable_thinking: false` | 送信 |
+| `chat_template_kwargs`(vLLM / SGLang / llama.cpp等でセルフホストしたQwen) | `chat_template_kwargs: {enable_thinking: true, reasoning_effort: <effort>}` | `chat_template_kwargs: {enable_thinking: false}` | 送信 |
+
+- **Qwen3.8 / Qwen4系(qwen3.8-27b、qwen3.8-flash、qwen4-max、Qwen4-35B-A3B等)のeffortは xhigh / medium / low の3段階で、highはありません**。既定はxhighで思考トークンが非常に多くなりがちなので、明示的に指定するのがおすすめです。モデル名からQwen3.8 / Qwen4系と判断できる場合、highを選ぶと警告を表示します
+- Qwen3以前(qwen3-32b等)はeffortに対応していません(ON/OFFのみ)
 
 - 推論をOFFにできないモデル(gpt-oss等)でOFFを指定すると、エラーまたは無視されることがあります。Groqの`qwen/qwen3-32b`は`reasoning_effort`に`none`/`default`しか受け付けないため、low/medium/highはエラーになります
 - 応答に含まれる思考内容(`reasoning` / `reasoning_content`)は各実行カードの「思考内容」に表示され、サマリーの「思考あり実行数」で実際に推論がON/OFFになったかを確認できます
@@ -81,9 +84,9 @@ node docs/prompt-bench/cli.js --plan my-plan.json            # プランどお�
 node docs/prompt-bench/cli.js --plan my-plan.json --n 20     # 回数だけ変える
 node docs/prompt-bench/cli.js --plan my-plan.json --reasoning off --dry-run   # 送信内容だけ確認
 
-# 推論 OFF / ON(low, medium, high) の比較
+# 推論 OFF / ON(effort別) の比較
 node docs/prompt-bench/cli.js --plan my-plan.json --reasoning off --out results/off
-for e in low medium high; do
+for e in low medium xhigh; do   # Qwen3.8/4系の場合（gpt-oss等なら low medium high）
   node docs/prompt-bench/cli.js --plan my-plan.json --reasoning on --effort $e --out results/on-$e
 done
 ```
@@ -117,7 +120,7 @@ done
 }
 ```
 
-- `reasoning.mode`: `default` / `on` / `off`、`reasoning.effort`: `""` / `low` / `medium` / `high`、`reasoning.format`: `openrouter` / `reasoning_effort` / `enable_thinking` / `chat_template_kwargs`
+- `reasoning.mode`: `default` / `on` / `off`、`reasoning.effort`: `""` / `low` / `medium` / `high` / `xhigh`、`reasoning.format`: `openrouter` / `reasoning_effort` / `enable_thinking` / `chat_template_kwargs`
 - 省略記法: `"reasoning": "off"`、`"maxTokens": 8000`、`"topP": 0.9`、`"judge": {"rubric": "..."}`(`enabled`省略時は有効扱い)。`provider`だけ書くと`baseUrl`と`reasoning.format`はプリセットから補われます
 - 例: `plans/example-qwen-reasoning.json`
 

@@ -26,7 +26,7 @@ const HELP = `Prompt Bench CLI — 画面で保存した実行プランをN回�
   --temperature <値>
   --max-tokens <値>        max_tokens を指定（"none" で未指定に戻す）
   --reasoning <mode>       default / on / off
-  --effort <level>         low / medium / high / none（none = effort未指定）
+  --effort <level>         low / medium / high / xhigh / none（none = effort未指定。Qwen3.8/4系は xhigh/medium/low）
   --reasoning-format <f>   openrouter / reasoning_effort / enable_thinking / chat_template_kwargs
   --stream / --no-stream   ストリーミング受信の有無
   --set <key=value>        任意のプラン項目を上書き（例: --set judge.enabled=true, --set userPrompt=@prompt.txt）

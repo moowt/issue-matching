@@ -26,7 +26,7 @@ node docs/prompt-bench/cli.js --plan <plan.json> [--n 10] [--out results/xxx]
 | 概念 | 値 | CLI |
 |---|---|---|
 | 推論するか | `default`（何も送らない）/ `on` / `off` | `--reasoning on` |
-| ONのときの思考量 | なし / `low` / `medium` / `high` | `--effort high`（`none` で未指定） |
+| ONのときの思考量 | なし / `low` / `medium` / `high` / `xhigh` | `--effort medium`（`none` で未指定） |
 
 プロバイダごとの送信形式（`--reasoning-format`、`--provider` を指定すると自動で切替）:
 
@@ -34,15 +34,18 @@ node docs/prompt-bench/cli.js --plan <plan.json> [--n 10] [--out results/xxx]
 |---|---|---|---|
 | `openrouter` | `reasoning:{enabled:true, effort}` | `reasoning:{enabled:false}` | 送る |
 | `reasoning_effort`（OpenAI/Groq/Together） | `reasoning_effort:<effort>`（effort無しなら何も送らない） | `reasoning_effort:"none"` | 送る |
-| `enable_thinking`（Qwen公式/DashScope） | `enable_thinking:true` | `enable_thinking:false` | 概念なし（送らない） |
-| `chat_template_kwargs`（vLLM/SGLangのQwen3） | `chat_template_kwargs:{enable_thinking:true}` | `...false` | 概念なし（送らない） |
+| `enable_thinking`（Qwen公式/Model Studio） | `enable_thinking:true` + `reasoning_effort` | `enable_thinking:false` | 送る |
+| `chat_template_kwargs`（vLLM/SGLang/llama.cppのQwen） | `chat_template_kwargs:{enable_thinking:true, reasoning_effort}` | `...{enable_thinking:false}` | 送る |
+
+Qwen3.8 / Qwen4系（qwen3.8-27b、qwen3.8-flash、qwen4-max 等）の effort は **xhigh / medium / low**（high なし、既定 xhigh）。Qwen3以前は ON/OFF のみ。
+Qwen3.8/4 の effort 比較は `for e in low medium xhigh` で回す。
 
 ## よく使う形
 
 ```bash
 # 推論 OFF / ON(low|medium|high) を同じプランで比較
 node docs/prompt-bench/cli.js --plan p.json --reasoning off --out results/off
-for e in low medium high; do
+for e in low medium xhigh; do   # Qwen3.8/4系。gpt-oss等なら low medium high
   node docs/prompt-bench/cli.js --plan p.json --reasoning on --effort $e --out results/on-$e
 done
 
