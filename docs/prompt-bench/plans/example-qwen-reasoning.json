@@ -1,0 +1,23 @@
+{
+  "kind": "prompt-bench-plan",
+  "version": 1,
+  "name": "example-qwen3.8-flash-reasoning-on-medium",
+  "provider": "openrouter",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "model": "qwen/qwen3.8-flash",
+  "systemPrompt": "あなたは問い合わせ内容を分類するアシスタントです。必ずJSONのみで回答してください。",
+  "userPrompt": "次の問い合わせを「請求」「技術」「その他」のいずれかに分類し、{\"category\": ..., \"reason\": ...} の形式で答えてください。\n\n問い合わせ: 先月の請求額が普段より高いのですが、ログインもできなくなりました。",
+  "temperature": 0,
+  "repeatN": 5,
+  "concurrency": 2,
+  "streaming": true,
+  "warmup": false,
+  "topP": { "enabled": false, "value": 1 },
+  "maxTokens": { "enabled": true, "value": 8000 },
+  "reasoning": { "mode": "on", "effort": "medium", "format": "openrouter" },
+  "structuredOutput": { "enabled": false, "mode": "json_object", "schemaName": "output", "strict": true, "schema": null },
+  "judge": { "enabled": false, "rubric": "指示への忠実さ、JSON構造としての論理的整合性を基準に1〜10点で採点してください。簡潔さは評価対象外です。", "model": "" },
+  "embedding": { "enabled": false, "baseUrl": "https://api.openai.com/v1", "model": "text-embedding-3-small" },
+  "trend": { "enabled": false, "model": "" },
+  "jsonCheck": true
+}
