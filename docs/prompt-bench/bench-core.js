@@ -386,7 +386,19 @@
       }
       if (!r.ok) {
         const e = await r.json().catch(() => ({}));
-        throw new Error(`API ${r.status}: ${(e.error && e.error.message) || e.message || r.statusText}`);
+        const message = (e.error && e.error.message) || e.message || r.statusText;
+        // OpenRouter reserves credits for every in-flight request (sized by the
+        // maximum possible output) and answers 402 when the reservations exceed
+        // the balance. That clears as other requests finish, so it is retried
+        // like a rate limit rather than failing the run.
+        if (r.status === 402 && /in-flight/i.test(message) && attempt < maxRetries) {
+          const waitMs = Math.min(5000 * Math.pow(1.5, attempt), maxFallbackWaitMs);
+          attempt++;
+          if (onRetry) onRetry(waitMs, attempt);
+          await sleep(waitMs, signal);
+          continue;
+        }
+        throw new Error(`API ${r.status}: ${message}`);
       }
       const remainingTokens = parseInt(r.headers.get('x-ratelimit-remaining-tokens'), 10);
       const rateLimit = !isNaN(remainingTokens) ? {
